@@ -344,13 +344,12 @@ tableColFormat = do
       (do x <- oneOf ['b','B','d','D','e','E','f','F','i','I','m','M',
                   'p','P','t','T','u','U','v','V','w','W','x','X', 'z','Z']
           num <- case toLower x of
-                   'w' -> many1 digit <|>
-                           (do char '('
-                               xs <- manyTill anyChar (char ')')
-                               return ("(" <> xs <> ")")) <|>
-                           return ""
-                   'f' -> count 1 alphaNum <* skipMany spacetab
-                   'm' -> count 1 alphaNum <* skipMany spacetab
+                   'w' -> many1 digit <|> parenthesized <|> return ""
+                   -- a font or macro name can also be in parentheses
+                   'f' -> parenthesized <|>
+                            (count 1 alphaNum <* skipMany spacetab)
+                   'm' -> parenthesized <|>
+                            (count 1 alphaNum <* skipMany spacetab)
                    _   -> return ""
           return $ T.pack $ x : num)
     pipeSuffix' <- option False $ True <$ string "|"
@@ -359,6 +358,11 @@ tableColFormat = do
              , pipePrefix     = pipePrefix'
              , pipeSuffix     = pipeSuffix'
              , columnSuffixes = suffixes }
+ where
+  parenthesized = do
+    char '('
+    xs <- manyTill anyChar (char ')')
+    return ("(" <> xs <> ")")
 
 -- We don't fully handle the conditional.  But we do
 -- include everything under '.ie n', which occurs commonly
