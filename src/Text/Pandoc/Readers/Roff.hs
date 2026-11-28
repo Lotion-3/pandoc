@@ -36,7 +36,7 @@ import Control.Monad.Except (throwError)
 import Control.Monad.Trans (lift)
 import Text.Pandoc.Class.PandocMonad
        (getResourcePath, readFileFromDirs, PandocMonad(..), report)
-import Data.Char (isLetter, isLower, toLower, toUpper)
+import Data.Char (isLetter, isLower, toLower, toUpper, isAlphaNum)
 import Data.Default (Default)
 import qualified Data.Map as M
 import Data.List (intercalate)
@@ -239,7 +239,23 @@ lexMacro = do
          "de1"  -> lexMacroDef macroName args pos
          "sp"   -> return $ singleTok EmptyLine
          "so"   -> lexIncludeFile args pos
+         -- not after a condition we can't evaluate, as in
+         -- .if \n(zZ=1 .ig zZ
+         "ig" | not (afterConditional st) -> lexIgnore args
          _      -> resolveMacro macroName args pos
+
+-- | .ig skips the input up to a line .. (or .xx, for .ig xx).
+lexIgnore :: PandocMonad m => [Arg] -> RoffLexer m RoffTokens
+lexIgnore args = do
+  let end = case map linePartsToText args of
+              (t:_) | not (T.null t) -> t
+              _ -> "."
+      endLine = try $ (char '.' <|> char '\'') *> skipMany spacetab *>
+                  textStr end *> notFollowedBy (satisfy isAlphaNum) *>
+                  manyTill anyChar (void newline <|> eof)
+      line = manyTill anyChar (void newline <|> eof)
+  void $ manyTill line (void endLine <|> eof)
+  return mempty
 
 lexTable :: PandocMonad m => SourcePos -> RoffLexer m RoffTokens
 lexTable pos = do
