@@ -404,7 +404,7 @@ lexConditional mname = do
 expression :: PandocMonad m => RoffLexer m (Maybe Bool)
 expression = do
   negated <- option False (True <$ char '!')
-  v <- definedTest <|> simpleTest
+  v <- definedTest <|> argumentTest <|> simpleTest
   return $ if negated then not <$> v else v
  where
   notSpace c = c /= ' ' && c /= '\t' && c /= '\n' && c /= '\r'
@@ -413,6 +413,12 @@ expression = do
     skipMany spacetab
     name <- takeWhile1P notSpace
     Just . M.member name . customMacros <$> getState
+  -- these conditions take an argument, e.g. c \(de (is there a glyph)
+  argumentTest = try $ do
+    void $ oneOf "cmrFS"
+    skipMany1 spacetab
+    void $ takeWhile1P notSpace
+    return Nothing
   simpleTest = do
     raw <- charsInBalanced '(' ')' (T.singleton <$> (satisfy (/= '\n')))
         <|> takeWhile1P notSpace
